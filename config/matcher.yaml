@@ -1,0 +1,9 @@
+weights:
+  mandatory: 0.55
+  preferred: 0.20
+  text_similarity: 0.15
+  experience: 0.10
+mandatory_cap_threshold: 0.50
+mandatory_cap_value: 55.0
+evidence_gate_min_tier: 1
+evidence_required_for_strong: 2
