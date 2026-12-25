@@ -1,134 +1,120 @@
 import re
 from dataclasses import dataclass
-from typing import List
 
 
 @dataclass
 class MatchResult:
     score: float
+    breakdown: dict
+    evidence: list
     verdict: str
-    matched_skills: List[str]
-    missing_skills: List[str]
-    similarity: float
 
 
-def clean_text(text: str) -> List[str]:
-    """Convert text into clean lowercase words."""
-    if not text:
-        return []
-
-    return re.findall(r"[a-z0-9+#.]+", text.lower())
+def clean_text(text):
+    text = text.lower()
+    text = re.sub(r"[^a-z0-9+#. ]", " ", text)
+    return text
 
 
-def find_skills(text: str, skills: List[str]) -> List[str]:
-    """Return skills from the given list that appear in text."""
-    text_lower = text.lower()
+def extract_skills(text, skill_list=None):
+    text = clean_text(text)
+
+    if skill_list is None:
+        skill_list = [
+            "python", "java", "javascript", "sql", "html",
+            "css", "react", "django", "flask",
+            "machine learning", "git", "docker"
+        ]
+
     found = []
 
-    for skill in skills:
-        pattern = r"(?<!\w)" + re.escape(skill.lower()) + r"(?!\w)"
-        if re.search(pattern, text_lower):
+    for skill in skill_list:
+        if skill.lower() in text:
             found.append(skill)
 
     return found
 
 
-def get_evidence_tier(text: str, skill: str = "") -> int:
-    """
-    Tier 2 = strong experience evidence
-    Tier 1 = project/internship evidence
-    Tier 0 = only basic mention
-    """
-    text_lower = text.lower()
+def text_similarity(resume_text, jd_text):
+    resume_words = set(clean_text(resume_text).split())
+    jd_words = set(clean_text(jd_text).split())
 
-    strong_words = [
-        "years experience", "year experience", "years of experience",
-        "worked as", "professional experience", "5 years", "4 years",
-        "3 years", "2 years", "1 year"
-    ]
-
-    project_words = [
-        "project", "internship", "intern", "built", "developed",
-        "created", "implemented"
-    ]
-
-    if any(word in text_lower for word in strong_words):
-        return 2
-
-    if any(word in text_lower for word in project_words):
-        return 1
-
-    return 0
-
-
-def text_similarity(text1: str, text2: str) -> float:
-    """Calculate Jaccard similarity between two texts."""
-    words1 = set(clean_text(text1))
-    words2 = set(clean_text(text2))
-
-    if not words1 or not words2:
+    if not jd_words:
         return 0.0
 
-    return len(words1 & words2) / len(words1 | words2)
+    return len(resume_words & jd_words) / len(jd_words)
 
 
-def match_resume(
-    resume: str,
-    job_description: str,
-    required_skills: List[str],
-    preferred_skills: List[str],
-    candidate_years: int,
-    required_years: int,
-) -> MatchResult:
-    """Calculate resume match score and verdict."""
+def match_resume(resume_text, jd_text, mandatory=None, preferred=None,
+                 years_exp=0, required_years=0):
 
-    matched_required = find_skills(resume, required_skills)
-    matched_preferred = find_skills(resume, preferred_skills)
+    mandatory = mandatory or []
+    preferred = preferred or []
 
-    missing_skills = [
-        skill for skill in required_skills
-        if skill not in matched_required
-    ]
+    mand_found = extract_skills(resume_text, mandatory)
+    pref_found = extract_skills(resume_text, preferred)
 
-    similarity = text_similarity(resume, job_description)
+    mand_score = len(mand_found) / len(mandatory) if mandatory else 0
+    pref_score = len(pref_found) / len(preferred) if preferred else 0
+    text_score = text_similarity(resume_text, jd_text)
+    exp_score = min(years_exp / required_years, 1.0) if required_years else 0
 
-    # Required skills: maximum 50 marks
-    if required_skills:
-        required_score = (len(matched_required) / len(required_skills)) * 50
-    else:
-        required_score = 50
-
-    # Preferred skills: maximum 15 marks
-    if preferred_skills:
-        preferred_score = (len(matched_preferred) / len(preferred_skills)) * 15
-    else:
-        preferred_score = 15
-
-    # Experience: maximum 20 marks
-    if required_years <= 0:
-        experience_score = 20
-    else:
-        experience_score = min(candidate_years / required_years, 1) * 20
-
-    # Text similarity: maximum 15 marks
-    similarity_score = similarity * 15
-
-    score = round(
-        required_score + preferred_score + experience_score + similarity_score,
-        2
+    score = (
+        (mand_score * 55) +
+        (pref_score * 20) +
+        (text_score * 15) +
+        (exp_score * 10)
     )
+
+    if mand_score < 0.50:
+        score = min(score, 55.0)
 
     if score >= 80:
         verdict = "Strong Match"
-    elif score >= 55:
-        verdict = "Potential Match"
+    elif score >= 60:
+        verdict = "Good Match"
+    elif score >= 40:
+        verdict = "Weak Match"
     else:
         verdict = "No Match"
 
+    breakdown = {
+        "mandatory": round(mand_score * 100, 1),
+        "preferred": round(pref_score * 100, 1),
+        "text_similarity": round(text_score * 100, 1),
+        "experience": round(exp_score * 100, 1),
+    }
+
+    evidence = mand_found + pref_found
+
     return MatchResult(
-        score=score,
-        verdict=verdict,
-        matched_skills=matched_required + matched_preferred,
-        missing_skills=missing_skills,
-        similarity=round(similarity, 2),
+        score=round(score, 1),
+        breakdown=breakdown,
+        evidence=evidence,
+        verdict=verdict
     )
+
+
+def rank_candidates(candidates, jd_text, mandatory=None, preferred=None,
+                    required_years=0):
+
+    results = []
+
+    for candidate in candidates:
+        result = match_resume(
+            resume_text=candidate.get("resume_text", ""),
+            jd_text=jd_text,
+            mandatory=mandatory,
+            preferred=preferred,
+            years_exp=candidate.get("years_exp", 0),
+            required_years=required_years
+        )
+
+        results.append({
+            "name": candidate.get("name", "Unknown"),
+            "score": result.score,
+            "verdict": result.verdict,
+            "evidence": result.evidence
+        })
+
+    return sorted(results, key=lambda item: item["score"], reverse=True)
