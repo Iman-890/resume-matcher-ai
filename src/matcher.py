@@ -30,8 +30,6 @@ def extract_skills(text, skill_list=None):
 
 def get_evidence_tier(text, skill):
     text = str(text).lower()
-    if skill.lower() not in text:
-        return 0
     if "years" in text or "built" in text or "developed" in text:
         return 2
     if "project" in text or "internship" in text or "certificate" in text:
