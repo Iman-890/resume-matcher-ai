@@ -25,9 +25,13 @@ def get_evidence_tier(text, skill=""):
     return 0
 
 def text_similarity(resume_text, jd_text):
-    r = set(clean_text(resume_text).split())
-    j = set(clean_text(jd_text).split())
-    return len(r & j) / len(j) if j else 0.0
+    resume_words = set(clean_text(resume_text).split())
+    jd_words = set(clean_text(jd_text).split())
+
+    if not jd_words or not resume_words:
+        return 0.0
+
+    return len(resume_words & jd_words) / min(len(resume_words), len(jd_words))
 
 def match_resume(resume_text, jd_text="", mandatory=None, preferred=None, years_exp=0, required_years=0):
     if isinstance(jd_text, dict):
