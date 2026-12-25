@@ -1,18 +1,11 @@
-from src.hybrid_matcher import match_resume
+from src.matcher import match
 
 def test_strong_match():
-    resume = "Python developer 3 years. Built Django app with PostgreSQL. Project in Flask."
-    jd = "Need Python Django PostgreSQL developer 3 years"
-    r = match_resume(resume, jd, ["Python", "Django", "PostgreSQL"], ["Flask"], 3, 3)
-    assert r.score >= 60
-    print("Strong test passed, score:", r.score)
+    r = match("python sql docker aws", {"must": ["python", "sql"], "preferred": ["docker"]})
+    assert r.score >= 55
+    assert "python" in r.matched_must
 
 def test_cap_rule():
-    resume = "Knows HTML CSS only"
-    jd = "Need Python Django PostgreSQL developer"
-    r = match_resume(resume, jd, ["Python", "Django", "PostgreSQL"], ["Flask"], 0, 3)
-    assert r.score <= 55.0
-    print("Cap test passed, score:", r.score)
-
-test_strong_match()
-test_cap_rule()
+    r = match("python", {"must": ["python", "sql", "java"], "preferred": []})
+    assert r.score <= 59
+    assert "sql" in r.missing_must
