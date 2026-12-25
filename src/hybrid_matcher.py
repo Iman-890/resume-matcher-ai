@@ -21,6 +21,11 @@ def find_skills(text, skill_list):
             found.append(s)
     return found
 
+def extract_skills(text, skill_list=None):
+    if skill_list:
+        return find_skills(text, skill_list)
+    return list(dict.fromkeys(clean_text(text)))
+
 def get_evidence_tier(text, skill):
     low = text.lower()
     if "years" in low or "built" in low or "developed" in low:
