@@ -9,5 +9,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt pytest pytest-cov
-      - run: echo "def test_smoke(): assert True" > tests/test_smoke.py
-      - run: pytest -v tests/test_smoke.py --cov=src --cov-report=term-missing
+      - run: PYTHONPATH=.:src pytest -v tests/ --cov=src --cov-report=term-missing
