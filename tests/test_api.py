@@ -1,4 +1,4 @@
- from src.hybrid_matcher import match_resume
+from src.hybrid_matcher import match_resume
 
 JOB = {"title": "ML Engineer", "required_skills": ["python", "sql"], "preferred_skills": ["docker"]}
 
